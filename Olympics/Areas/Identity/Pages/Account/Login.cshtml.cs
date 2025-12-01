@@ -2,19 +2,20 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 #nullable disable
 
-using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
+using Olympics.Data;
 using Olympics.Data.Entities;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace Olympics.Areas.Identity.Pages.Account
 {
@@ -22,10 +23,12 @@ namespace Olympics.Areas.Identity.Pages.Account
     {
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly ILogger<LoginModel> _logger;
+        private readonly UserManager<ApplicationUser> _userManager;
 
-        public LoginModel(SignInManager<ApplicationUser> signInManager, ILogger<LoginModel> logger)
+        public LoginModel(SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager, ILogger<LoginModel> logger)
         {
             _signInManager = signInManager;
+            _userManager = userManager;
             _logger = logger;
         }
 
@@ -116,6 +119,29 @@ namespace Olympics.Areas.Identity.Pages.Account
                 if (result.Succeeded)
                 {
                     _logger.LogInformation("User logged in.");
+                    // Redirect based on role if no specific return URL is provided
+                    if (returnUrl == Url.Content("~/"))
+                    {
+                        var user = await _userManager.FindByEmailAsync(Input.Email);
+                        var roles = await _userManager.GetRolesAsync(user);
+
+                        if (await _userManager.IsInRoleAsync(user, Roles.User))
+                        {
+                            return LocalRedirect("/User/Home/Index");
+                        }
+                        else if (await _userManager.IsInRoleAsync(user, Roles.Athlete))
+                        {
+                            return LocalRedirect("/Athlete/Home/Index");
+                        }
+                        else if (await _userManager.IsInRoleAsync(user, Roles.Coache))
+                        {
+                            return LocalRedirect("/Coache/Home/Index");
+                        }
+                        else if (await _userManager.IsInRoleAsync(user, Roles.Admin))
+                        {
+                            return LocalRedirect("/Admin/Home/Index");
+                        }
+                    }
                     return LocalRedirect(returnUrl);
                 }
                 if (result.RequiresTwoFactor)
